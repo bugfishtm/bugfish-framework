@@ -1,6 +1,15 @@
-<b>Release 4.12</b>
-<br />
-<br /><b>General Information</b>
-<br />- Hotfix for x_class_user extrafield table creation error.
-<br />- Added user_status field to user table, unrelated to functionalitites.
-<br />
+<h1 id="release-4-12">Release 4.12</h1>
+<h2 id="changes">Changes</h2>
+<ul>
+<li><strong>Tokens:</strong> Replaced <code>mt_rand()</code> with the CSPRNG <code>random_int()</code> for all
+auth tokens (session, activation, password-reset, mail-change) in
+<code>x_class_user</code>. Tokens are no longer predictable (CWE-338).</li>
+<li><strong>CSRF:</strong> CSRF tokens in <code>x_class_csrf</code> and the login form now use
+<code>random_bytes()</code> and are compared with <code>hash_equals()</code> (constant-time,
+no type-juggling). Replaces predictable <code>mt_rand()</code> values.</li>
+<li><strong>API keys:</strong> <code>x_class_api::validateKey()</code> now enforces the <code>section</code>
+scope, so a key issued for one section can no longer validate in another.</li>
+<li><strong>XSS:</strong> Comment author name and text are now HTML-escaped on output in
+<code>x_class_comment::comment_show()</code>, preventing stored XSS from the public
+comment form.</li>
+</ul>
