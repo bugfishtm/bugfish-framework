@@ -136,7 +136,7 @@
 				 if($hide_confirmed AND $r["status"] == 1) { continue; }
 				 if($hide_unconfirmed AND $r["status"] == 0) { continue; }
 				 array_push($array, $r);
-				echo '<div class="x_comment_comments_post"><div class="x_comment_comments_title">'.$r["name"].' - '.$r["creation"].'</div><div class="x_comment_comments_text">'.$r["text"].'</div></div>';
+				echo '<div class="x_comment_comments_post"><div class="x_comment_comments_title">'.htmlspecialchars($r["name"] ?? '').' - '.$r["creation"].'</div><div class="x_comment_comments_text">'.htmlspecialchars($r["text"] ?? '').'</div></div>';
 			}
 			echo "</div>";
 			return $array;

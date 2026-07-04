@@ -348,7 +348,7 @@ class x_class_user {
 		|  |_> > __ \_\___ \ \___ \/ /_/  >  ___/|   |  \
 		|   __(____  /____  >____  >___  / \___  >___|  /
 		|__|       \/     \/     \/_____/      \/     \/ 	Password generation functions */
-	public function password_gen($len = 12, $comb = "abcde12345"){$pass = array(); $combLen = strlen($comb) - 1; for ($i = 0; $i < $len; $i++) { $n = mt_rand(0, $combLen); $pass[] = $comb[$n]; } return implode($pass);}			
+	public function password_gen($len = 12, $comb = "abcde12345"){$pass = array(); $combLen = strlen($comb) - 1; for ($i = 0; $i < $len; $i++) { $n = random_int(0, $combLen); $pass[] = $comb[$n]; } return implode($pass);}			
 	public function password_crypt($var, $hash = PASSWORD_BCRYPT) { return password_hash($var,$hash); }
 	public function password_check($cleartext, $crypted) { return password_verify($cleartext,$crypted); }
 
@@ -1143,13 +1143,13 @@ class x_class_user {
 	public function display_login($spawn_register_button = array("url" => "", "label" => "Register Now"), $spawn_cookie_checkbox = "Stay Logged In?", $spawn_reset_button = array("url" => "", "label" => "Reset Account"), $login_button_label = "Login", $label = array("ref_placeholder" => "Please enter your E-Mail", "ref_label" => "E-Mail", "pass_label" => "Password", "pass_placeholder" => "Please enter your password!"), $captcha = array("url" => "captcha.jpg", "code" => "243fsdfsfds")) {	
 		$this->display_return_code = false;
 		if (isset($_POST["x_class_user_submit_login"])) {
-			if (@$_SESSION["x_class_user_csrf_login"] == @$_POST["x_class_user_csrf"] AND trim(@$_POST["x_class_user_csrf"] ?? '') != "" AND isset($_POST["x_class_user_csrf"])) {
+			if (is_string(@$_SESSION["x_class_user_csrf_login"]) AND is_string(@$_POST["x_class_user_csrf"]) AND trim($_POST["x_class_user_csrf"] ?? '') != "" AND hash_equals(@$_SESSION["x_class_user_csrf_login"], @$_POST["x_class_user_csrf"])) {
 				if(!is_array($captcha) OR (is_array($captcha) AND $captcha["code"] == @$_POST["x_class_user_captcha"] AND is_numeric($captcha["code"]))) {
 					$result = $this->login_request(@$_POST["x_class_user_ref"], @$_POST["x_class_user_pass"], @$_POST["x_class_user_submit_login_stay"]);
 					$this->display_return_code = $result;		
 				} else { $this->display_return_code = "captcha_error"; }
 			} else { $this->display_return_code = "csrf_error"; }
-		} $csrf = mt_rand(10000,999999); $_SESSION["x_class_user_csrf_login"] = $csrf; ?>
+		} $csrf = bin2hex(random_bytes(32)); $_SESSION["x_class_user_csrf_login"] = $csrf; ?>
 		<div class="x_class_user" id="x_class_user_login">
 			<div class="x_class_user_inner">
 				<form method="post">
