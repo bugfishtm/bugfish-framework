@@ -1,0 +1,122 @@
+<h1 id="changes">Changes</h1>
+<hr>
+<h2 id="-breaking-behavioural-changes-read-first-">⚠️ Breaking / behavioural changes (read first)</h2>
+<ul>
+<li><strong><code>x_class_crypt</code> ciphertext format changed.</strong> Encryption is now authenticated,
+so the output layout is different from before. <strong>Data encrypted with the old
+version cannot be decrypted by the new version</strong> (and vice‑versa). Re‑encrypt any
+persisted data (including <code>x_class_zip</code> encrypted archives) after upgrading.</li>
+<li><strong><code>x_class_user::login_as()</code> now enforces rank.</strong> An account can only impersonate
+a <strong>lower‑ranked</strong> account. Existing admin→user flows keep working only if the
+admin&#39;s <code>user_rank</code> is numerically higher than the target&#39;s. Non‑numeric ranks are
+denied. A new optional gate <code>login_as_min_rank($int)</code> is also available.</li>
+<li><strong>Remember‑me cookies now set <code>Secure</code>/<code>HttpOnly</code>/<code>SameSite</code>.</strong> On plain‑HTTP
+(non‑TLS) sites the cookie is no longer sent, because <code>Secure</code> is auto‑enabled when
+the request is HTTPS. Use HTTPS for &quot;stay logged in&quot; to work.</li>
+<li><strong>Comment upvoting moved from <code>GET</code> to <code>POST</code> and now requires a CSRF token.</strong>
+Any custom markup that triggered a vote via a GET link must be updated to submit
+the form rendered by <code>vote_show()</code>.</li>
+</ul>
+<hr>
+<h2 id="high-severity">High severity</h2>
+<h3 id="session-fixation-on-login">Session fixation on login</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_user.php</code> (<code>login_request</code>)</li>
+<li>The PHP session ID was never rotated on authentication, allowing a fixed session
+to become authenticated. Added <code>session_regenerate_id(true)</code> immediately after a
+successful password check.</li>
+</ul>
+<h3 id="remember-me-cookies-had-no-security-flags">Remember‑me cookies had no security flags</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_user.php</code> (<code>cookie_set</code>)</li>
+<li>The long‑lived <code>session_key</code>/<code>session_userid</code> cookies were set with the legacy
+3‑argument <code>setcookie()</code> (no <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code>, or <code>path</code>).</li>
+<li>Now set via the options array with <code>HttpOnly=true</code>, <code>SameSite=Lax</code>, <code>path=/</code>, and
+<code>Secure</code> enabled automatically over HTTPS. Prevents JS theft, network leakage, and
+CSRF reuse of the persistent auth token.</li>
+</ul>
+<h3 id="unauthenticated-encryption-aes-cbc-without-mac-">Unauthenticated encryption (AES‑CBC without MAC)</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_crypt.php</code></li>
+<li><code>aes-256-cbc</code> with no integrity check exposed padding‑oracle and bit‑flipping
+attacks. Now:<ul>
+<li>AEAD algorithms (<code>*-gcm</code>, <code>*-ccm</code>) use the authentication tag.</li>
+<li>Non‑AEAD algorithms (e.g. CBC) use <strong>Encrypt‑then‑HMAC</strong> (SHA‑256, domain‑
+separated MAC key) and verify with <code>hash_equals()</code> before decrypting.</li>
+<li><code>decrypt()</code> returns <code>false</code> on any tampering or malformed input.</li>
+</ul>
+</li>
+</ul>
+<h2 id="medium-severity">Medium severity</h2>
+<h3 id="csrf-token-generated-with-mt_rand-">CSRF token generated with <code>mt_rand</code></h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_var.php</code> (<code>form_start</code>, <code>form</code>)</li>
+<li>The variable‑editor CSRF token used <code>mt_rand(10000000, 90000000)</code> (non‑crypto PRNG,
+~80M values) and was compared with loose <code>==</code>.</li>
+<li>Replaced with <code>bin2hex(random_bytes(32))</code> and constant‑time <code>hash_equals()</code>.</li>
+</ul>
+<h3 id="stored-reflected-xss-in-the-rss-renderer">Stored/reflected XSS in the RSS renderer</h3>
+<ul>
+<li><strong>File:</strong> <code>functions/x_rss.php</code> (<code>x_rss_list</code>)</li>
+<li>Feed‑supplied <code>link</code> and <code>cover</code> were echoed unescaped into an inline <code>onclick</code>
+handler and an <code>src</code> attribute. A hostile/compromised feed could inject script.</li>
+<li>URLs are now scheme‑restricted to <code>http(s)</code>, the JS‑context link is stripped of
+breakout characters, and all values are <code>htmlspecialchars()</code>‑escaped.</li>
+</ul>
+<h3 id="-login_as-privilege-escalation-footgun"><code>login_as()</code> privilege‑escalation footgun</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_user.php</code> (<code>login_as</code>, new <code>login_as_min_rank</code>)</li>
+<li>Any logged‑in user could impersonate any other user. Now requires the acting
+user&#39;s rank to be numeric and strictly greater than the target&#39;s, with an optional
+<code>login_as_min_rank()</code> minimum‑rank gate.</li>
+</ul>
+<h3 id="php-object-injection-hardening-on-unserialize-">PHP object‑injection hardening on <code>unserialize()</code></h3>
+<ul>
+<li><strong>Files:</strong> <code>classes/x_class_user.php</code> (<code>get_extra</code>), <code>classes/x_class_perm.php</code>
+(<code>getPerm</code>), <code>classes/x_class_var.php</code> (<code>init_constant</code>)</li>
+<li>Added <code>[&#39;allowed_classes&#39; =&gt; false]</code> so untrusted/legacy stored data cannot
+instantiate arbitrary objects.</li>
+</ul>
+<h2 id="logic-errors-broken-functionality">Logic errors / broken functionality</h2>
+<h3 id="-confirm_user-never-confirmed-anyone"><code>confirm_user()</code> never confirmed anyone</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_user.php</code></li>
+<li>Condition tested an undefined <code>$new</code> variable, so it always returned <code>false</code>.
+Removed the bogus check; it now confirms on a valid numeric id.</li>
+</ul>
+<h3 id="-row_element_decrease-produced-an-invalid-query"><code>row_element_decrease()</code> produced an invalid query</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_mysql.php</code></li>
+<li>Used the undefined <code>$increasefield</code> (empty column name) and <em>added</em> instead of
+subtracting. Fixed to <code>SET decreasefield = decreasefield - value</code>.</li>
+</ul>
+<h3 id="password-policy-was-not-enforced-as-configured">Password policy was not enforced as configured</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_user.php</code> (<code>passfilter_check</code>)</li>
+<li>Used <code>preg_match</code> (max one hit) with an inverted <code>count() &gt;</code> comparison, so only
+&quot;presence&quot; was ever enforced — a policy of e.g. 3 digits accepted 1.</li>
+<li>Rewritten with <code>preg_match_all() &lt; required</code> for capitals, lowercase, specials, and
+numbers.</li>
+</ul>
+<h3 id="comment-upvotes-broken-persistence-csrf-and-zeroed-counters">Comment upvotes: broken persistence, CSRF, and zeroed counters</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_comment.php</code></li>
+<li><code>array_push()</code> was called on a serialized <strong>string</strong> (a <code>TypeError</code> on PHP 8), so
+the &quot;already voted&quot; state never persisted; the vote was a CSRF‑able <code>GET</code>; and the
+upvote/comment counters used an inverted <code>num_rows</code> test that always returned 0.</li>
+<li>Vote is now a <code>POST</code> with a per‑session <code>random_bytes(32)</code> CSRF token verified via
+<code>hash_equals()</code>; the vote array is correctly re‑serialized into the session; and the
+counter queries return real values. Captcha comparison is now constant‑time.</li>
+</ul>
+<h2 id="minor-hardening">Minor / hardening</h2>
+<ul>
+<li><code>classes/x_class_mysql.php</code> — removed a stray <code>error_log($newquery)</code> that leaked
+every insert statement to the error log.</li>
+<li><code>classes/x_class_mail.php</code> — failed sends were logged with <code>success = true</code>; now
+logged as <code>false</code>.</li>
+<li><code>classes/x_class_referer.php</code> — <code>prepareUrl()</code> computed a value but never returned
+it (stored an empty referer); added the missing <code>return</code>.</li>
+<li><code>classes/x_class_ipbl.php</code> — <code>ip_counter($ip)</code> ignored its argument and always used
+the current request IP; it now honours the supplied IP (defaulting to the current
+one).</li>
+</ul>

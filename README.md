@@ -5,6 +5,9 @@
 > [!TIP]
 > No new features are currently planned for this project. However, users are welcome to create issues or feature requests, which will be reviewed and responded to within 1–3 weeks.
 
+> [!NOTE]
+> This release has been security hardened and enhanced using AI (Claude Opus 4.8).
+
 The Bugfish Framework, meticulously designed for web developers, prioritizes security, flexibility, and performance. Its architecture streamlines development processes, enhancing efficiency and scalability, while a dedicated community provides support and resources for developers to maximize their projects' potential.
 
 ![Cover](./_images/_banner/banner_legacy.jpg)
