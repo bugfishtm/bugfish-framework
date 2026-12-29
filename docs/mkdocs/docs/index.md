@@ -3,6 +3,11 @@
 
 Powerful, flexible, and secure—elevate your web development with Bugfish PHP Framework. This documentation has been updated with version `4.10`.
 
+!!! info "Final Release"
+	**Version 4.15 is the final release of this framework.** In times of AI-driven software development, we no longer focus on this project. No new features or further versions are planned.
+
+	This final release has been security hardened and improved using AI (Claude Opus 4.8 and Claude Opus 5.6).
+
 -----------
 
 ## Introduction

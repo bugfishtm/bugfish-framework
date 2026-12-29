@@ -86,9 +86,6 @@
 			// Refresh Last Information
 			$this->last_info = curl_getinfo($ch);
 
-			// Close Curl
-			curl_close($ch);
-			
 			// Log if Needed
 			if($this->logging) { 
 				$bind[0]["type"] = "s";
@@ -145,9 +142,6 @@
 			
 			// Refresh Last Information
 			$this->last_info = curl_getinfo($ch);
-			
-			// Close Curl
-			curl_close($ch);
 			
 			// Close File Object
 			fclose($fp);
@@ -209,9 +203,6 @@
 			
 			// Refresh Last Information
 			$this->last_info = curl_getinfo($ch);
-			
-			// Close Curl
-			curl_close($ch);
 			
 			// Log if Needed
 			if($this->logging) { 

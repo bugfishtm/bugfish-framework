@@ -101,7 +101,7 @@
 		public function get_list($name, $start, $end) { 
 			if ($this->redis) {
 				if(is_string($name)) {
-					 return $redis->lrange($this->pre.$name, $start , $end); 
+					 return $this->redis->lrange($this->pre.$name, $start , $end); 
 				} return false;
 			} return false;
 		}

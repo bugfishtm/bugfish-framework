@@ -81,7 +81,7 @@
 		public function lastError() { return $this->lasterror; }			
 		public function last_error() { return $this->lasterror; }			
 		/********************** Get Ping MySQL Status ****/	
-		public function ping() { try { return $this->handler(mysqli_ping($this->mysqlcon), false, "ping", false); 
+		public function ping() { try { $last_id = $this->insert_id; $alive = $this->handler(mysqli_query($this->mysqlcon, "DO 1"), false, "ping", false); $this->insert_id = $last_id; return $alive; 
 			} catch (Exception $e){ return $this->handler(false, $e, "ping", false); }  }	
 		/********************** Full Error ****/	
 		public function fullError() { return $this->fullerror; }			

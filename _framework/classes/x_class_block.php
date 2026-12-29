@@ -33,7 +33,7 @@
 		public  $blocked = false; # True if Blocked | False if Not
 		// Constructor		
 		function __construct($pre_key, $maxcount, $block_time = false, $dummy = false) {
-			if($dummy ) { $this->dummy = true; return true; }
+			if($dummy ) { $this->dummy = true; return; }
 			if (session_status() !== PHP_SESSION_ACTIVE) {@session_start();}
 			$this->key = $pre_key."x_class_sessionblock";
 			$this->maxcount = $maxcount;

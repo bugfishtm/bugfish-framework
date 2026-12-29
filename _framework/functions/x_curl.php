@@ -57,7 +57,6 @@
 		curl_setopt($ch, CURLOPT_URL, $file); 
 		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
 		curl_exec($ch); 
-		curl_close($ch); 
 		fclose($out); 
 	}				
 		

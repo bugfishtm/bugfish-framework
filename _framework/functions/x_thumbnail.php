@@ -42,9 +42,7 @@
 		  $image = imagecreatefrompng($url);
 		  $thumbnail = imagecreatetruecolor($width, $height);
 		  imagecopyresized($thumbnail, $image, 0, 0, 0, 0, $width, $height, imagesx($image), imagesy($image));
-		  imagedestroy($image);
 		  if ($save_path !== null) {
 			imagepng($thumbnail, $save_path);
 		  }
-		  imagedestroy($thumbnail);
 		  return true; }

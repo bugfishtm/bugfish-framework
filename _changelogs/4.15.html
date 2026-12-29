@@ -1,0 +1,247 @@
+<h1 id="changes">Changes Version 4.15</h1>
+<p>This release makes the framework ready for <strong>PHP 8.6</strong> and updates the bundled
+<strong>PHPMailer from 6.8.0 to 7.5.2</strong>, which includes several security fixes. It also fixes
+<strong>three functions that always crashed</strong> and <strong>wrong results when permissions are changed</strong>
+through <code>x_class_perm_item</code>. There are no
+changes to database tables, and no function or method of the framework was removed or renamed.</p>
+<hr>
+<h2 id="-behavioural-changes-read-first-">⚠️ Behavioural changes (read first)</h2>
+<p>Projects that only use <code>x_class_mail</code>, <code>x_class_mail_item</code> and the other framework
+classes do not need to change any code. Please check these points:</p>
+<ul>
+<li><strong>Mail error texts are longer and more precise.</strong> <code>x_class_mail::last_info()</code> and the
+<code>debugmsg</code> column of the mail log now also contain the answer of the mail server, for example
+<code>Password command failed Detail: bad credentials SMTP code: 535</code>. If your project compares these
+texts word by word, adjust the comparison.</li>
+<li><strong>No automatic encryption for the host <code>localhost</code>.</strong> If no encryption is configured and
+the host is exactly <code>localhost</code>, PHPMailer no longer switches to STARTTLS by itself. This avoids
+failures caused by local certificates. With the authentication type <code>tls</code> or <code>ssl</code> the connection
+is encrypted as before.</li>
+<li><strong>A rejected greeting is now a failed connection.</strong> If the mail server refuses
+<code>EHLO</code>/<code>HELO</code>, sending stops right there with a clear error, instead of failing at the next command.</li>
+<li><strong>Unknown encodings are refused.</strong> <code>x_class_mail::encoding()</code> must be set to one of
+<code>7bit</code>, <code>8bit</code>, <code>binary</code>, <code>base64</code> (default) or <code>quoted-printable</code>.
+With any other value, the mail is not sent and the send function returns <code>false</code>.</li>
+<li><strong>Check permissions that were set through <code>x_class_perm::item()</code>.</strong> If your project called
+<code>add_perm()</code> several times on the same object, earlier versions saved only the last permission. This release
+fixes the function, but it cannot restore permissions that were never saved. Set them again where they are missing. See
+<a href="#fixed-permission-bugs">Fixed permission bugs</a>.</li>
+<li><strong>Several <code>add_perm()</code> calls on the same object now add up.</strong> If your project relied on the last call
+replacing the earlier ones, for example to switch a user from one role to another, the user would now have both. Call
+<code>remove_perm()</code> for the old role, or <code>remove_perms()</code> for all permissions, before you add the new one.
+Permissions that are already stored are not changed by the update.</li>
+<li><strong>Only if you use the PHPMailer class directly:</strong><ul>
+<li>If you extended the class: <code>lang()</code>, <code>setLanguage()</code> and <code>$language</code> are now static.
+Child classes that override them must be adjusted.</li>
+<li><code>getReplyToAddresses()</code> returns a plain list, no longer an array with the mail address as key.</li>
+<li><code>parseAddresses()</code> and the <code>pcre</code>/<code>pcre8</code> address validators are deprecated.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="php-8-6-compatibility">PHP 8.6 compatibility</h2>
+<p>Version 4.14 used functions and a code style that newer PHP versions report as deprecated. The code still
+worked, but PHP created a message each time. Such a message is a problem if <code>display_errors</code> is active: the text
+is sent to the browser before the headers, so sessions, cookies and redirects can fail. In
+<code>x_captcha()</code> it would also damage the image. All ten places have been corrected.</p>
+<h3 id="constructors-no-longer-return-a-value">Constructors no longer return a value</h3>
+<ul>
+<li><strong>Files:</strong> <code>classes/x_class_block.php</code> (<code>__construct</code>), <code>classes/x_class_lang.php</code>
+(<code>__construct</code>)</li>
+<li><strong>What:</strong> <code>return true;</code> and <code>return 0;</code> were replaced by a plain <code>return;</code>.</li>
+<li><strong>Why:</strong> Returning a value from a constructor is deprecated since PHP 8.6 and is planned to become an
+error in the next major version. PHP reports it as soon as the file is loaded, even if the line is never
+executed. This affected every page that includes these classes, so it was the most important of these fixes.</li>
+<li><strong>Effect:</strong> None on the behaviour. PHP always ignored the returned value.</li>
+</ul>
+<h3 id="-curl_close-removed"><code>curl_close()</code> removed</h3>
+<ul>
+<li><strong>Files:</strong> <code>classes/x_class_curl.php</code> (<code>request</code>, <code>download</code>, <code>upload</code>),
+<code>functions/x_curl.php</code> (<code>x_curl_getfile</code>)</li>
+<li><strong>What:</strong> The four calls were removed.</li>
+<li><strong>Why:</strong> The function has done nothing since PHP 8.0 and is deprecated since PHP 8.5. PHP closes the
+connection by itself as soon as the variable is no longer used.</li>
+<li><strong>Effect:</strong> None on the behaviour. 200 requests in a row left no open connections behind.</li>
+</ul>
+<h3 id="-imagedestroy-removed"><code>imagedestroy()</code> removed</h3>
+<ul>
+<li><strong>Files:</strong> <code>functions/x_captcha.php</code> (<code>x_captcha</code>), <code>functions/x_thumbnail.php</code>
+(<code>x_thumbnail_save</code>)</li>
+<li><strong>What:</strong> The three calls were removed.</li>
+<li><strong>Why:</strong> Same reason: without effect since PHP 8.0, deprecated since PHP 8.5. In
+<code>x_captcha()</code> the message could also end up inside the image data and make the captcha unreadable.</li>
+<li><strong>Effect:</strong> None on the behaviour. The memory is still released after each image.</li>
+</ul>
+<h3 id="-mysqli_ping-replaced"><code>mysqli_ping()</code> replaced</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_mysql.php</code> (<code>ping</code>, and therefore also <code>status</code>)</li>
+<li><strong>What:</strong> <code>ping()</code> now sends the very small query <code>DO 1</code> to the database.</li>
+<li><strong>Why:</strong> <code>mysqli_ping()</code> is deprecated since PHP 8.4. Its real purpose, reconnecting
+automatically, was already removed in PHP 8.2. <code>DO 1</code> was chosen instead of <code>SELECT 1</code> because it
+creates no result that would have to be cleaned up afterwards.</li>
+<li><strong>Effect:</strong> The return values are unchanged: <code>true</code> if the connection is alive,
+<code>false</code> if it was lost. A normal query would reset the last insert ID, so <code>ping()</code> saves and restores it.
+<code>insert_id()</code> still returns the correct value after a ping, and running transactions are not affected.</li>
+</ul>
+<hr>
+<h2 id="phpmailer-update">PHPMailer update: 6.8.0 to 7.5.2</h2>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_mail_phpmailer.php</code></li>
+<li><strong>Why:</strong> Version 6.8.0 is from 2023. Since then, PHPMailer has fixed several security problems, added
+official support for PHP 8.3, 8.4 and newer, and adjusted its text handling to a change of
+<code>trim()</code> in PHP 8.6.</li>
+<li><strong>How it is included:</strong> As before, the three original files (<code>SMTP</code>, <code>Exception</code>,
+<code>PHPMailer</code>) are combined into one file that fits the framework. Only the arrangement, the indentation and some
+comments differ from the original. The program code is identical to the official version 7.5.2.</li>
+<li><strong>Unchanged:</strong> <code>x_class_mail.php</code> and <code>x_class_mail_item.php</code> did not have to be modified. As
+before, the PHPMailer language files and its extra classes (POP3, OAuth, DSN) are not included.</li>
+</ul>
+<h3 id="security-fixes-that-concern-x_class_mail">Security fixes that concern <code>x_class_mail</code></h3>
+<ul>
+<li><strong>Injected data before encryption</strong>
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-48ww-9fvv-776g">GHSA-48ww-9fvv-776g</a>):
+Data that an attacker on the network inserted before the encryption started was later treated as if it came from the
+encrypted connection. Such connections are now aborted. Concerns connections with <code>tls</code>.</li>
+<li><strong>Attachment names</strong>
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-jqw7-rprw-3x24">GHSA-jqw7-rprw-3x24</a>):
+Backslashes in file names are now escaped, so a manipulated name can no longer break out of its field in the mail.
+Important if visitors can choose the name of an attachment.</li>
+<li><strong>Addresses with international domains</strong>
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-jr68-w5cp-4rp7">GHSA-jr68-w5cp-4rp7</a>):
+If the character set did not match the address, the domain could be converted incorrectly and the mail could go to a
+different address.</li>
+<li><strong>Endless loop</strong>
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-p23h-7qxh-jj2j">GHSA-p23h-7qxh-jj2j</a>):
+Certain texts could block the script forever. Only concerns projects that set a Japanese or Korean ISO-2022 character set
+with <code>charset()</code>.</li>
+</ul>
+<h3 id="security-fixes-for-direct-use-of-phpmailer">Security fixes for direct use of PHPMailer</h3>
+<p>The framework does not use these functions itself. They matter if your project works with the PHPMailer class directly:</p>
+<ul>
+<li>Header injection through the <code>Priority</code> property
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-m63c-qqvj-57cp">GHSA-m63c-qqvj-57cp</a>).</li>
+<li>Header injection through the MIME type of attachments
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-6p6c-7gc2-3mpg">GHSA-6p6c-7gc2-3mpg</a>).</li>
+<li>Header injection through DKIM settings
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-69mx-xjj2-3m35">GHSA-69mx-xjj2-3m35</a>).</li>
+<li>Very slow processing of manipulated HTML in <code>html2text()</code>
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-8pm4-gwh7-hq8h">GHSA-8pm4-gwh7-hq8h</a>).</li>
+<li>Address injection through display names with international addresses when not sending by SMTP
+(<a href="https://github.com/PHPMailer/PHPMailer/security/advisories/GHSA-wpxm-6j67-ccr4">GHSA-wpxm-6j67-ccr4</a>).</li>
+</ul>
+<h3 id="other-useful-improvements">Other useful improvements</h3>
+<ul>
+<li><strong>Readable errors for failed encryption:</strong> If the certificate of the mail server was not accepted, the old version
+could write unreadable binary data into the error text and the mail log. The actual reason is now shown, for example
+<code>certificate verify failed</code>.</li>
+<li><strong>Login errors with a reason:</strong> A wrong password is now reported with the answer of the server. Before, the text only
+said that the connection failed.</li>
+<li><strong>International mail addresses:</strong> Addresses with special characters before the <code>@</code> are now supported if the mail
+server supports them too (SMTPUTF8).</li>
+<li><strong>Mail servers with lower-case answers:</strong> Servers that announce <code>starttls</code> or <code>auth</code> in lower case
+are now recognised correctly. Before, encryption was skipped and the login failed.</li>
+<li><strong>Long receiver lists</strong> are now wrapped correctly in the mail header.</li>
+<li><strong>A mail text of <code>0</code></strong> is no longer refused as an empty message.</li>
+<li><strong>Attachments with the ending <code>.svg</code></strong> are now sent with the correct file type.</li>
+</ul>
+<p>The complete list is available in the
+<a href="https://github.com/PHPMailer/PHPMailer/blob/v7.5.2/changelog.md">PHPMailer changelog</a>.</p>
+<hr>
+<h2 id="fixed-crashes">Fixed crashes</h2>
+<p>These three functions stopped the script with a fatal error every time they were used. The errors already existed in
+earlier versions and have nothing to do with PHP 8.6. All other classes were searched for calls to missing functions as well;
+no more were found.</p>
+<h3 id="-user_del_field-crashed-after-deleting"><code>user_del_field()</code> crashed after deleting the column</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_user.php</code> (<code>user_del_field</code>)</li>
+<li><strong>Problem:</strong> The function called <code>$this-&gt;log_disable()</code>, which does not exist in this class. The crash
+happened after the column had already been deleted from the user table. The project got no return value, and the
+query log of the database class stayed switched off for the rest of the page request.</li>
+<li><strong>What:</strong> The wrong call was removed. It was not needed, because the query log is already switched off
+correctly at the beginning of the function.</li>
+<li><strong>Effect:</strong> The function returns <code>true</code> after deleting the column and <code>false</code> if the column does
+not exist. The query log is switched on again if it was active before. The function now works like
+<code>groups_del_field()</code> and <code>extrafield_del_field()</code>.</li>
+<li><strong>If you saw this crash before:</strong> The column was already deleted at that time. You do not need to repeat it.</li>
+</ul>
+<h3 id="-remove_perms-crashed-and-removed-nothing"><code>remove_perms()</code> crashed and removed nothing</h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_perm_item.php</code> (<code>remove_perms</code>)</li>
+<li><strong>Problem:</strong> The internal function <code>set_perm()</code> needs two values, the reference and the list of permissions,
+but only the list was passed. The script crashed before anything was saved, so
+<strong>the user kept all permissions</strong>.</li>
+<li><strong>What:</strong> The reference is now passed as well, as <code>remove_perm()</code> already did.</li>
+<li><strong>Effect:</strong> All permissions of this reference are removed from the database. Other references and other sections are not
+affected.</li>
+<li><strong>If you saw this crash before:</strong> Check the permissions of the affected users, because they were not removed.</li>
+</ul>
+<h3 id="-get_list-crashed-in-x_class_redis"><code>get_list()</code> crashed in <code>x_class_redis</code></h3>
+<ul>
+<li><strong>File:</strong> <code>classes/x_class_redis.php</code> (<code>get_list</code>)</li>
+<li><strong>Problem:</strong> The function used the undefined variable <code>$redis</code> instead of the stored connection
+<code>$this-&gt;redis</code>. Lists could be saved with <code>add_list()</code>, but never read again.</li>
+<li><strong>What:</strong> The stored connection is now used, as in all other functions of this class.</li>
+<li><strong>Effect:</strong> The requested part of the list is returned. The stored data was always correct and can now be read.</li>
+</ul>
+<hr>
+<h2 id="fixed-permission-bugs">Fixed permission bugs</h2>
+<p>These errors did not stop the script, but led to wrong permissions. All of them are in
+<code>classes/x_class_perm_item.php</code>, the object you get from <code>x_class_perm::item()</code>. The functions of
+<code>x_class_perm</code> itself, such as <code>x_class_perm::add_perm($ref, $permname)</code>, always worked correctly and were
+not changed.</p>
+<p><strong>Common cause:</strong> The object loads the permissions once, when it is created. After a change it saved the new list in
+the database, but kept working with the old list itself.</p>
+<h3 id="-add_perm-lost-permissions"><code>add_perm()</code> lost permissions</h3>
+<ul>
+<li><strong>Problem:</strong> <code>add_perm("one")</code> followed by <code>add_perm("two")</code> on the same object saved only
+<code>two</code>. The second call started again from the old list and overwrote the first permission.</li>
+<li><strong>The same error in the other direction:</strong> After <code>remove_perm()</code>, a following <code>add_perm()</code> saved
+the removed permission again.</li>
+<li><strong>What:</strong> After every change, the object now loads the saved list from the database again (<code>set_perm</code>).</li>
+<li><strong>Effect:</strong> Any number of changes on the same object is saved correctly.</li>
+</ul>
+<h3 id="-has_perm-gave-outdated-answers"><code>has_perm()</code> and <code>check_perm()</code> gave outdated answers</h3>
+<ul>
+<li><strong>Problem:</strong> After <code>remove_perm()</code>, <code>remove_perms()</code> or <code>delete_ref()</code>, the same object
+still answered <code>true</code> for permissions that were already removed. In the same way, it answered <code>false</code> for
+permissions that had just been added.</li>
+<li><strong>What:</strong> Solved by the same change. <code>delete_ref()</code> now also loads the list again.</li>
+<li><strong>Why from the database:</strong> The list could also have been updated without asking the database. Loading it again is
+safer: if saving fails, the object does not report a permission that is not really stored. This costs one additional small
+query per change.</li>
+</ul>
+<h3 id="-refresh-always-emptied-the-list"><code>refresh()</code> always emptied the list</h3>
+<ul>
+<li><strong>Problem:</strong> The function loaded the permissions correctly, but cleared the list again in its last line. After
+<code>refresh()</code>, every check returned <code>false</code>.</li>
+<li><strong>What:</strong> The list is now only cleared if there is no entry for the reference.</li>
+<li><strong>Effect:</strong> <code>refresh()</code> works as described in the documentation. Use it if the permissions may have been
+changed somewhere else after the object was created, and always before you change them in that case.</li>
+</ul>
+<hr>
+<h2 id="other">Other</h2>
+<ul>
+<li><code>classes/x_class_version.php</code>: version number raised to 4.15.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<p>Everything was tested with PHP 8.6.1 and MariaDB 11.8. Version 4.14 went through the same tests for comparison.</p>
+<ul>
+<li>All 45 PHP files load without errors or deprecation messages.</li>
+<li><strong>Mail:</strong> 37 checks with a local test mail server: text and HTML mails, header and footer templates, attachments,
+CC/BCC, reply-to, all encodings, test mode, <code>tls</code> and <code>ssl</code> with login, and error cases such as a wrong
+password, an invalid certificate, a rejected receiver or an unreachable server.</li>
+<li><strong>Other changed files:</strong> 35 checks of <code>x_class_mysql</code>, <code>x_class_block</code>, <code>x_class_lang</code>,
+<code>x_class_curl</code>, <code>x_curl</code>, <code>x_thumbnail</code> and <code>x_captcha</code>.</li>
+<li><strong>Fixed crashes:</strong> 19 checks. The same checks crash with version 4.14. <code>x_class_redis</code> was tested with a
+replacement for the Redis server, not with a real one.</li>
+<li><strong>Permissions:</strong> 27 checks, including 400 random changes in a row that were compared with the results of
+<code>x_class_perm</code>.</li>
+<li>All checks passed, and PHP reported no messages.</li>
+</ul>
+<h2 id="how-to-update">How to update</h2>
+<ul>
+<li>Replace the framework files with the files of this release. No database changes are needed.</li>
+<li>Always replace <code>x_class_mail_phpmailer.php</code> as a whole file. Do not mix it with parts of the old version.</li>
+<li>Send a test mail afterwards, especially if you use <code>tls</code>/<code>ssl</code> or a mail server on
+<code>localhost</code>.</li>
+</ul>

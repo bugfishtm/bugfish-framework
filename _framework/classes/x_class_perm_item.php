@@ -47,7 +47,7 @@
 				if(is_array($ar)) {
 					$newar	= unserialize($ar["content"] ?? '', ['allowed_classes' => false]);
 					if(is_array($newar)) { $this->permissions = $newar; } else {$this->permissions =  array();}
-				} $this->permissions =  array(); } 
+				} else { $this->permissions =  array(); } } 
 
 		// Check if Ref has Perm		
 		public function has_perm($permname) {
@@ -122,13 +122,13 @@
 				$b[1]["type"]	=	"s"; $b[1]["value"]	=	serialize($array); 
 				$b[2]["type"]	=	"s"; $b[2]["value"]	=	$this->section;
 				$this->mysql->query("INSERT INTO `".$this->tablename."` (ref, content, section) VALUES(?,  ?, ?)", $b); 
-			} return true;}
+			} $this->refresh(); return true;}
 		
 		// Remove Ref Permissions	
-		public function remove_perms() { return $this->set_perm(array()); }
+		public function remove_perms() { return $this->set_perm($this->ref, array()); }
 		// Delete a Ref from Permission Table	
 		public function delete_ref() { 
 			$b[0]["type"]	=	"s"; $b[0]["value"]	=	$this->ref; 
 			$b[1]["type"]	=	"s"; $b[1]["value"]	=	$this->section; 
-			return $this->mysql->query("DELETE FROM `".$this->tablename."` WHERE ref = ? AND section = ?", $b);}
+			$y = $this->mysql->query("DELETE FROM `".$this->tablename."` WHERE ref = ? AND section = ?", $b); $this->refresh(); return $y;}
 	}

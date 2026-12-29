@@ -138,7 +138,7 @@ class x_class_user {
 		private function session_gen() { return $this->password_gen($this->session_length, $this->session_charset); }
 	## Edit User Table Fields
 	public function user_add_field($fieldstring) { $x = $this->mysql->log_status(); $this->mysql->log_disable(); $y =   $this->mysql->query("ALTER TABLE `".$this->dt_users."` ADD COLUMN ".$fieldstring." ;");  if($x) {$this->mysql->log_enable();} return $y; }
-	public function user_del_field($fieldname) { $x = $this->mysql->log_status(); $this->mysql->log_disable(); $y =   $this->mysql->query("ALTER TABLE `".$this->dt_users."` DROP COLUMN ".$fieldname." ;"); $this->log_disable(); if($x) {$this->mysql->log_enable();} return $y; }
+	public function user_del_field($fieldname) { $x = $this->mysql->log_status(); $this->mysql->log_disable(); $y =   $this->mysql->query("ALTER TABLE `".$this->dt_users."` DROP COLUMN ".$fieldname." ;"); if($x) {$this->mysql->log_enable();} return $y; }
 	## Groups Setup and Table Creation
 	public function groups($table_group, $table_group_link) {
 		$this->table_group = $table_group;

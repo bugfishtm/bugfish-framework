@@ -83,7 +83,6 @@
 		imagefttext($im, 40, 20, 150, 60, $c_txt, $font, $_SESSION[$preecookie][3]);
 		Header ('Content-type: image/jpeg');  
 		imagejpeg($im,NULL,100);  
-		ImageDestroy($im);  		
 	}
 
 	########################################################################
